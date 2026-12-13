@@ -78,7 +78,15 @@ npm install
 npm run dev
 ```
 
-Abrí [http://localhost:3000](http://localhost:3000).
+Abrí [http://localhost:3000](http://localhost:3000). Con `npm run dev:vinext` corre sobre el runtime de Workers en el puerto 3001.
+
+## Despliegue
+
+La app corre en Cloudflare Workers con [vinext](https://vinext.dev). Cada push a `main` despliega a producción y cada PR genera un preview. Las variables de la tabla se cargan como secretos del Worker:
+
+```bash
+npx wrangler secret put OPENAI_API_KEY --name project-tacuen
+```
 
 ## Límites y consideraciones
 

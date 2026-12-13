@@ -1,6 +1,5 @@
 // lib/ia/analizarTicket.ts
 import { openai } from "./openaiClient";
-import sharp from "sharp";
 import type { AnalisisTicketIA, LineaItem } from "@/lib/excel/generarExcel";
 
 /**
@@ -24,32 +23,20 @@ async function fileToBase64(file: File): Promise<string> {
   return buffer.toString("base64");
 }
 
+// Cloudflare Images no tiene `normalize` ni `median`; un contraste mayor los aproxima.
+const MEJORAS = {
+  mild: { width: 1600, fit: "contain", saturation: 0, contrast: 1.15, gamma: 1.1, sharpen: 1.2 },
+  strong: { width: 2000, fit: "contain", saturation: 0, contrast: 1.4, gamma: 1.2, sharpen: 2 },
+} as const;
+
 /** Convierte un File a base64 aplicando mejoras de imagen (contrast, grayscale, sharpen) */
 async function fileToBase64Enhanced(file: File, mode: "mild" | "strong" = "mild"): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer();
-  const input = Buffer.from(arrayBuffer);
-
-  let pipeline = sharp(input).rotate().grayscale();
-
-  if (mode === "mild") {
-    pipeline = pipeline
-      .resize({ width: 1600, withoutEnlargement: false })
-      .normalize()
-      .sharpen(1.2)
-      .linear(1.05, -5)
-      .gamma(1.1);
-  } else {
-    pipeline = pipeline
-      .resize({ width: 2000, withoutEnlargement: false })
-      .median(1)
-      .normalize()
-      .sharpen(2)
-      .linear(1.25, -12)
-      .gamma(1.2);
-  }
-
-  const enhanced = await pipeline.toBuffer();
-
+  // `turbopackIgnore`: el módulo solo existe en Workers y `next build` no puede resolverlo.
+  const { env } = await import(/* turbopackIgnore: true */ "cloudflare:workers");
+  const salida = await env.IMAGES.input(file.stream())
+    .transform(MEJORAS[mode])
+    .output({ format: file.type || "image/jpeg" });
+  const enhanced = Buffer.from(await salida.response().arrayBuffer());
   return enhanced.toString("base64");
 }
 
